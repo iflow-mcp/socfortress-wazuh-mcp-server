@@ -803,30 +803,27 @@ class WazuhMCPServer:
             # Fallback to empty model
             return model_class()
 
-    def start(self, host: str = None, port: int = None) -> None:
+    def start(self, host: str = None, port: int = None, transport: str = "stdio") -> None:
         """Start the MCP server."""
-        import uvicorn
-
-        host = host or self.config.server.host
-        port = port or self.config.server.port
-
-        logger.info("Starting Wazuh MCP Server on %s:%d", host, port)
-        logger.info("Wazuh URL: %s", self.config.wazuh.url)
-        logger.info("SSL Verify: %s", self.config.wazuh.ssl_verify)
-
-        # Start server with SSE transport
-        uvicorn.run(
-            self.app.sse_app,
-            host=host,
-            port=port,
-            log_level=self.config.server.log_level.lower(),
-        )
-
-    async def close(self) -> None:
-        """Close the server and cleanup resources."""
-        if self._client:
-            await self._client.close()
-
+        if transport == "stdio":
+            import asyncio
+            logger.info("Starting Wazuh MCP Server with stdio transport")
+            logger.info("Wazuh URL: %s", self.config.wazuh.url)
+            logger.info("SSL Verify: %s", self.config.wazuh.ssl_verify)
+            asyncio.run(self.app.run_stdio_async())
+        else:
+            import uvicorn
+            host = host or self.config.server.host
+            port = port or self.config.server.port
+            logger.info("Starting Wazuh MCP Server on %s:%d", host, port)
+            logger.info("Wazuh URL: %s", self.config.wazuh.url)
+            logger.info("SSL Verify: %s", self.config.wazuh.ssl_verify)
+            uvicorn.run(
+                self.app.sse_app,
+                host=host,
+                port=port,
+                log_level=self.config.server.log_level.lower(),
+            )
 
 def create_server(config: Config = None) -> WazuhMCPServer:
     """Factory function to create a WazuhMCPServer instance."""
